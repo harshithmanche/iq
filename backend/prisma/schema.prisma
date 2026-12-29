@@ -1,0 +1,429 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  description String?
+  users       User[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model Permission {
+  id        String           @id @default(cuid())
+  key       String           @unique
+  roles     RolePermission[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String
+  passwordHash String
+  roleId       String
+  role         Role          @relation(fields: [roleId], references: [id])
+  activities   ActivityLog[]
+  messages     Message[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([roleId])
+}
+
+model Site {
+  id             String           @id @default(cuid())
+  name           String
+  code           String           @unique
+  location       String?
+  projects       Project[]
+  lines          ProductionLine[]
+  audits         Audit[]
+  certifications Certification[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+}
+
+model Program {
+  id        String    @id @default(cuid())
+  name      String
+  code      String    @unique
+  projects  Project[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Project {
+  id         String      @id @default(cuid())
+  name       String
+  code       String      @unique
+  status     String      @default("ACTIVE")
+  health     String      @default("GREEN")
+  programId  String?
+  siteId     String
+  program    Program?    @relation(fields: [programId], references: [id])
+  site       Site        @relation(fields: [siteId], references: [id])
+  milestones Milestone[]
+  workOrders WorkOrder[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@index([siteId, status])
+  @@index([programId])
+}
+
+model Milestone {
+  id        String    @id @default(cuid())
+  title     String
+  dueDate   DateTime?
+  status    String    @default("PLANNED")
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([projectId, dueDate])
+}
+
+model WorkOrder {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  status    String   @default("OPEN")
+  quantity  Int      @default(0)
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}
+
+model ProductionLine {
+  id               String             @id @default(cuid())
+  name             String
+  code             String             @unique
+  status           String             @default("RUNNING")
+  capacityPerShift Int                @default(1000)
+  siteId           String
+  site             Site               @relation(fields: [siteId], references: [id])
+  records          ProductionRecord[]
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([siteId, status])
+}
+
+model ProductionRecord {
+  id          String         @id @default(cuid())
+  date        DateTime       @default(now())
+  units       Int
+  target      Int
+  defectCount Int            @default(0)
+  lineId      String
+  line        ProductionLine @relation(fields: [lineId], references: [id])
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([lineId, date])
+}
+
+model QualityIssue {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  title     String
+  status    String   @default("OPEN")
+  severity  String   @default("MEDIUM")
+  capas     Capa[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, severity])
+}
+
+model Capa {
+  id             String        @id @default(cuid())
+  code           String        @unique
+  title          String
+  status         String        @default("OPEN")
+  dueDate        DateTime?
+  qualityIssueId String?
+  qualityIssue   QualityIssue? @relation(fields: [qualityIssueId], references: [id])
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([status, dueDate])
+}
+
+model Inspection {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  product     String
+  result      String
+  defectCount Int       @default(0)
+  inspectedAt DateTime  @default(now())
+  supplierId  String?
+  supplier    Supplier? @relation(fields: [supplierId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([result, inspectedAt])
+}
+
+model Audit {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  title     String
+  status    String    @default("PLANNED")
+  dueDate   DateTime?
+  siteId    String?
+  site      Site?     @relation(fields: [siteId], references: [id])
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([status, dueDate])
+}
+
+model Certification {
+  id         String    @id @default(cuid())
+  code       String    @unique
+  name       String
+  standard   String
+  status     String    @default("ACTIVE")
+  expiryDate DateTime?
+  siteId     String?
+  site       Site?     @relation(fields: [siteId], references: [id])
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([status, expiryDate])
+}
+
+model Supplier {
+  id          String          @id @default(cuid())
+  name        String
+  code        String          @unique
+  status      String          @default("ACTIVE")
+  score       Int             @default(90)
+  orders      PurchaseOrder[]
+  inspections Inspection[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model PurchaseOrder {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  status       String    @default("OPEN")
+  total        Float     @default(0)
+  expectedDate DateTime?
+  supplierId   String
+  supplier     Supplier  @relation(fields: [supplierId], references: [id])
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([supplierId, status])
+}
+
+model InventoryItem {
+  id           String                 @id @default(cuid())
+  sku          String                 @unique
+  name         String
+  quantity     Int                    @default(0)
+  allocated    Int                    @default(0)
+  consignment  Int                    @default(0)
+  minimumStock Int                    @default(0)
+  transactions InventoryTransaction[]
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+}
+
+model InventoryTransaction {
+  id        String        @id @default(cuid())
+  type      String
+  quantity  Int
+  itemId    String
+  item      InventoryItem @relation(fields: [itemId], references: [id])
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([itemId, createdAt])
+}
+
+model Shipment {
+  id          String    @id @default(cuid())
+  tracking    String    @unique
+  status      String    @default("IN_TRANSIT")
+  destination String?
+  eta         DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, eta])
+}
+
+model Document {
+  id        String            @id @default(cuid())
+  code      String            @unique
+  name      String
+  category  String
+  versions  DocumentVersion[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([category])
+}
+
+model DocumentVersion {
+  id         String   @id @default(cuid())
+  version    Int
+  filePath   String
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([documentId, version])
+}
+
+model RmaRequest {
+  id          String       @id @default(cuid())
+  code        String       @unique
+  customer    String
+  reason      String
+  status      String       @default("OPEN")
+  repairCases RepairCase[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model RepairCase {
+  id        String      @id @default(cuid())
+  code      String      @unique
+  status    String      @default("OPEN")
+  rmaId     String?
+  rma       RmaRequest? @relation(fields: [rmaId], references: [id])
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model WarrantyClaim {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  customer    String
+  status      String   @default("PENDING")
+  claimAmount Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model SparePart {
+  id        String   @id @default(cuid())
+  sku       String   @unique
+  name      String
+  quantity  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Message {
+  id          String       @id @default(cuid())
+  subject     String
+  body        String
+  userId      String?
+  user        User?        @relation(fields: [userId], references: [id])
+  attachments Attachment[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([createdAt])
+}
+
+model Attachment {
+  id        String   @id @default(cuid())
+  fileName  String
+  mimeType  String
+  filePath  String
+  messageId String?
+  message   Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Forecast {
+  id        String   @id @default(cuid())
+  metric    String
+  period    String
+  value     Float
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([metric, period])
+}
+
+model Report {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  status    String   @default("READY")
+  format    String   @default("PDF")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  message   String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([readAt, createdAt])
+}
+
+model Approval {
+  id        String   @id @default(cuid())
+  entity    String
+  entityId  String
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  message   String
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([createdAt])
+}
